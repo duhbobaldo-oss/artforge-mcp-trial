@@ -31,9 +31,25 @@ class GenerationJobs {
     try { fs.writeFileSync(this.lock, String(process.pid), { flag: 'wx' }); }
     catch (e) {
       if (e.code !== 'EEXIST') throw e;
-      // Fail closed. Crash recovery requires the owner to verify the recorded PID is gone
-      // before removing the lock; never steal a lock while another coordinator may start.
-      throw error('GENERATION_STORE_LOCKED');
+      if (options.recoverStaleLock === true) {
+        let stale = false;
+        try {
+          const oldPid = Number(fs.readFileSync(this.lock, 'utf8').trim());
+          if (Number.isInteger(oldPid) && oldPid > 0 && oldPid !== process.pid) {
+            try { process.kill(oldPid, 0); } catch (killErr) { if (killErr.code === 'ESRCH') stale = true; }
+          }
+        } catch { /* unreadable lock stays fail-closed */ }
+        if (stale) {
+          try { fs.unlinkSync(this.lock); } catch {}
+          fs.writeFileSync(this.lock, String(process.pid), { flag: 'wx' });
+        } else {
+          throw error('GENERATION_STORE_LOCKED');
+        }
+      } else {
+        // Fail closed. Crash recovery requires the owner to verify the recorded PID is gone
+        // before removing the lock; never steal a lock while another coordinator may start.
+        throw error('GENERATION_STORE_LOCKED');
+      }
     }
     try {
       this.db = new DatabaseSync(path.join(options.dir, 'jobs.sqlite'));

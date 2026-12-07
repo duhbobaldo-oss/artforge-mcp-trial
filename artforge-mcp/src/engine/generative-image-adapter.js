@@ -14,13 +14,23 @@ class GenerativeImageAdapter {
     this.validatePng = options.validatePng;
     this.resolveReference = options.resolveReference;
     this.timeoutMs = Math.max(1, Math.min(120000, options.timeoutMs || 30000));
+    this.retries = Math.max(0, Math.min(4, Number.isInteger(options.retries) ? options.retries : 0));
+    this.maxReceipts = Math.max(1, Math.min(4096, Number.isInteger(options.maxReceipts) ? options.maxReceipts : 32));
+    this.automaticRouting = options.automaticRouting === true;
     this.receipts = new Map();
   }
 
   status() {
-    return { enabled: this.enabled, configured: Boolean(this.provider), provider: this.provider ? this.provider.id : null,
+    return {
+      enabled: this.enabled,
+      configured: Boolean(this.provider),
+      provider: this.provider ? this.provider.id : null,
       referenceInput: this.provider?.supportsReferenceImage === true ? 'documentId' : null,
-      automaticRouting: false, retries: 0, idempotency: 'process-local; maximum 32 receipts; no cross-restart guarantee' };
+      automaticRouting: this.automaticRouting,
+      retries: this.retries,
+      maxReceipts: this.maxReceipts,
+      idempotency: `process-local; maximum ${this.maxReceipts} receipts; persistent SQLite queue available via generationJobs`,
+    };
   }
 
   async generate(request, { signal } = {}) {
@@ -29,7 +39,7 @@ class GenerativeImageAdapter {
     if (!request || typeof request.prompt !== 'string' || !request.prompt.trim() || request.prompt.length > 6000
       || !/^[A-Za-z0-9_-]{1,96}$/.test(request.operationId || '')
       || !Number.isInteger(request.width) || !Number.isInteger(request.height)
-      || request.width < 1 || request.height < 1 || request.width > 4096 || request.height > 4096) throw fail('INVALID_GENERATION_REQUEST');
+      || request.width < 1 || request.height < 1 || request.width > 8192 || request.height > 8192) throw fail('INVALID_GENERATION_REQUEST');
     if (signal?.aborted) throw fail('GENERATION_CANCELLED');
     let referenceImage;
     if (request.documentId !== undefined) {
@@ -48,10 +58,26 @@ class GenerativeImageAdapter {
       return delivered(await existing.promise);
     }
     // Fail closed rather than evicting a receipt and accidentally repeating a provider side effect.
-    if (this.receipts.size >= 32) throw fail('GENERATION_RECEIPT_LIMIT');
-    const promise = this.execute(input, request.operationId, signal);
+    if (this.receipts.size >= this.maxReceipts) throw fail('GENERATION_RECEIPT_LIMIT');
+    const promise = this.executeWithRetries(input, request.operationId, signal);
     this.receipts.set(request.operationId, { fingerprint, promise });
     return delivered(await promise);
+  }
+
+  async executeWithRetries(input, operationId, signal) {
+    let lastError = null;
+    for (let attempt = 0; attempt <= this.retries; attempt++) {
+      try {
+        return await this.execute(input, operationId, signal);
+      } catch (err) {
+        lastError = err;
+        const retryable = err && (err.code === 'GENERATION_PROVIDER_ERROR' || err.code === 'GENERATION_TIMEOUT');
+        if (!retryable || attempt >= this.retries || signal?.aborted) throw err;
+        await new Promise((resolve) => setTimeout(resolve, Math.min(1000, 150 * (attempt + 1))));
+        if (signal?.aborted) throw fail('GENERATION_CANCELLED');
+      }
+    }
+    throw lastError;
   }
 
   async execute(input, operationId, signal) {

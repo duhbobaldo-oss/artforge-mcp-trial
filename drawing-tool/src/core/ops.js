@@ -18,7 +18,7 @@ const { BRUSH_PRESETS, pointsToBezierSegments } = require('./brush');
 const { createCanvas } = require('@napi-rs/canvas');
 const tree = require('./layer-tree');
 
-const VERSION = '1.0.0';
+const VERSION = '2.0.0';
 
 function requireDoc(ctx, documentId) {
   assert(typeof documentId === 'string' && documentId.length > 0, 'MISSING_DOCUMENT_ID', 'documentId is required');
@@ -2307,6 +2307,51 @@ OPS['layout.flow'] = async (params, ctx) => {
   });
 };
 
+OPS['layout.diagram'] = async (params, ctx) => {
+  const doc = requireDoc(ctx, params.documentId);
+  const margin = Math.round(Math.min(doc.canvas.width, doc.canvas.height) * 0.06);
+  const spec = Object.assign({
+    x: margin,
+    y: margin,
+    width: doc.canvas.width - margin * 2,
+    height: doc.canvas.height - margin * 2,
+    prefix: params.name || params.prefix || 'diagram',
+  }, params, { prefix: params.name || params.prefix || 'diagram' });
+  const { layoutDiagram } = require('./diagram');
+  const result = layoutDiagram(measureCtx(), spec);
+  const added = result.objects.length ? await addObjects(ctx, doc, params, result.objects) : { layer: targetLayer(ctx, doc, params.layerId), objectIds: [] };
+  if (params.autoSolve !== false && added.objectIds.length > 0) {
+    const { solveDocumentLayout } = require('./layout-solver');
+    solveDocumentLayout(doc, {}, { maxIterations: 3, minContrast: 0 });
+  }
+  return respond(ctx, doc, 'layout.diagram', {
+    layerId: added.layer.id, objectIds: added.objectIds, kind: result.kind, box: result.box, warnings: result.warnings,
+  });
+};
+
+OPS['layout.solve'] = async (params, ctx) => {
+  const doc = requireDoc(ctx, params.documentId);
+  withHistory(ctx, doc);
+  const images = await loadImages(ctx, doc);
+  const { solveDocumentLayout } = require('./layout-solver');
+  const solved = solveDocumentLayout(doc, images, params);
+  if (solved.fixedCount > 0) {
+    touch(doc);
+    ctx.store.emitChange(doc.id, `layout.solve:${solved.fixedCount}`);
+  }
+  return respond(ctx, doc, 'layout.solve', solved);
+};
+
+OPS['draw.scene3d'] = async (params, ctx) => {
+  const doc = requireDoc(ctx, params.documentId);
+  const { buildScene3D } = require('./scene3d');
+  const result = buildScene3D(doc.canvas, params);
+  const added = result.objects.length ? await addObjects(ctx, doc, params, result.objects) : { layer: targetLayer(ctx, doc, params.layerId), objectIds: [] };
+  return respond(ctx, doc, 'draw.scene3d', {
+    layerId: added.layer.id, objectIds: added.objectIds, projection: result.projection, faceCount: result.faceCount,
+  });
+};
+
 OPS['draw.ruledPaper'] = async (params, ctx) => {
   const doc = requireDoc(ctx, params.documentId);
   const spec = Object.assign({ x: 0, y: 0, width: doc.canvas.width, height: doc.canvas.height }, params);
@@ -3280,6 +3325,9 @@ const OP_DESCRIPTIONS = {
   'qa.check': 'Measure the rendered design: clipped text, overflowing words, estimated contrast, text overlaps, ruled-paper baseline alignment and (with palette[]) reference-palette adherence (pixels).',
   'layout.table': 'Lay out a professional table from structured data (header, zebra rows, totals, merged cells, number/currency/percent formats, auto column widths, RTL, pagination).',
   'layout.flow': 'Flow headings, paragraphs, numbered/bullet lists and tables into a box with real measurement, optional ruled-paper baseline snapping and a continuation cursor for multi-page output.',
+  'layout.diagram': 'Lay out collision-free educational, mathematical and geometric diagrams: numbered grids/matrices with angle arcs and sequence arrows, modular top-pill lesson cards, and layered flowcharts.',
+  'layout.solve': 'Constraint-based anti-overlap & legibility solver: fits overflowing text to containers, clamps canvas clipping, separates overlapping text boxes, and boosts WCAG contrast.',
+  'draw.scene3d': 'Project and shade 3D isometric or perspective vector solids (box, tower, pyramid, cylinder, sphere, stairs, terrain, glossy 3D pin) with Lambertian + Blinn-Phong lighting and cast shadows.',
   'draw.ruledPaper': 'Draw ruled paper: evenly spaced horizontal rules and a margin line.',
   'text.measure': 'Measure text layout (lines, widths, height, alignment, RTL).',
   'font.list': 'List bundled and installed system fonts with Arabic coverage.',

@@ -13,6 +13,8 @@ const DESIGN_TYPES = {
   poster: { label: 'ملصق إعلاني', canvas: { width: 1200, height: 1600 } },
   table: { label: 'تصميم يحتوي على جدول', canvas: { width: 1400, height: 1000 } },
   ruled: { label: 'ورقة مسطرة / محتوى تعليمي', canvas: { width: 1200, height: 2200 } },
+  diagram: { label: 'مخطط هندسي / تعليمي منظم', canvas: { width: 1400, height: 1400 } },
+  '3d': { label: 'مشهد مجسم ثلاثي الأبعاد', canvas: { width: 1600, height: 1200 } },
   scene: { label: 'رسم مشهد داخلي', canvas: { width: 1600, height: 1000 } },
   character: { label: 'رسم شخصية', canvas: { width: 1000, height: 1400 } },
   landscape: { label: 'منظر طبيعي', canvas: { width: 1600, height: 900 } },
@@ -26,6 +28,8 @@ const DESIGN_TYPES = {
 const TYPE_KEYWORDS = {
   table: ['جدول', 'جداول', 'صفوف', 'اعمده', 'table', 'spreadsheet', 'rows', 'columns'],
   ruled: ['ورق مسطر', 'ورقه مسطره', 'مسطر', 'مسطره', 'اسطر الورقه', 'سطور الورقه', 'ruled', 'lined paper', 'notebook page', 'worksheet'],
+  diagram: ['مخطط هندسي', 'لوحه هندسيه', 'مخطط تدفق', 'زوايا هندسيه', 'مصفوفه مربعات', 'متسلسله هندسيه', 'برهان هندسي', 'flowchart', 'geometric diagram', 'sequence diagram', 'math diagram'],
+  '3d': ['مشهد ثلاثي الابعاد', 'مجسم ايزومترك', 'ايزومترك', 'خريطه ثلاثيه الابعاد', 'isometric', 'isometric scene', '3d isometric', 'voxel scene'],
   scene: ['غرفه', 'صاله', 'صالون', 'مجلس', 'غرفه معيشه', 'غرفه نوم', 'مطبخ', 'مكتب منزلي', 'داخلي', 'room', 'interior', 'living room', 'bedroom', 'kitchen'],
   character: ['شخصيه', 'بورتريه', 'رسم شخص', 'رسم رجل', 'رسم امراه', 'رسم طفل', 'رسم فتاه', 'character', 'portrait', 'figure drawing', 'full body'],
   landscape: ['منظر طبيعي', 'طبيعه', 'جبال', 'جبل', 'بحر', 'شاطئ', 'غابه', 'صحراء', 'غروب', 'شروق', 'نهر', 'بحيره', 'ريف', 'وادي', 'landscape', 'mountain', 'sea', 'beach', 'forest', 'desert', 'sunset', 'sunrise', 'river', 'lake', 'coast', 'ساحل', 'ساحلي', 'منارة', 'منارة', 'lighthouse'],
@@ -247,11 +251,36 @@ function exactHits(normalized, words) {
   return found;
 }
 
-/** Explicit size in the prompt: "1200×2200", "1080x1080", "1200 في 2200", "A4". */
-function parseCanvasFromPrompt(prompt) {
+/** Explicit size in the prompt: "1200×2200", "1080x1080", "1200 في 2200", "A4", "4K", "8K". */
+const RESOLUTION_PRESETS = {
+  '1080p': { landscape: [1920, 1080], portrait: [1080, 1920], square: [1080, 1080] },
+  '2k': { landscape: [2560, 1440], portrait: [1440, 2560], square: [2048, 2048] },
+  '4k': { landscape: [3840, 2160], portrait: [2160, 3840], square: [3840, 3840] },
+  '8k': { landscape: [7680, 4320], portrait: [4320, 7680], square: [7680, 7680] },
+};
+
+function resolvePresetDimensions(presetKey, promptText) {
+  const preset = RESOLUTION_PRESETS[String(presetKey || '').toLowerCase()];
+  if (!preset) return null;
+  const t = String(promptText || '').toLowerCase();
+  const orient = /(رأسي|راسي|طولي|ستوري|portrait|vertical|9:16)/.test(t)
+    ? 'portrait'
+    : (/(مربع|square|1:1)/.test(t) ? 'square' : 'landscape');
+  const [width, height] = preset[orient];
+  return { width, height, source: `preset:${presetKey}:${orient}` };
+}
+
+function parseCanvasFromPrompt(prompt, resolutionOpt) {
+  if (resolutionOpt) {
+    const resolved = resolvePresetDimensions(resolutionOpt, prompt);
+    if (resolved) return resolved;
+  }
   const text = String(prompt || '');
   const m = /(\d{2,5})\s*(?:[x×X*]|في|بـ?|by)\s*(\d{2,5})\s*(?:px|بكسل|pixel)?/.exec(text);
   if (m) return { width: Number(m[1]), height: Number(m[2]), source: 'prompt' };
+  if (/\b8k\b/i.test(text)) return resolvePresetDimensions('8k', text);
+  if (/\b4k\b/i.test(text)) return resolvePresetDimensions('4k', text);
+  if (/\b2k\b/i.test(text)) return resolvePresetDimensions('2k', text);
   if (/\bA4\b/i.test(text)) return { width: 1240, height: 1754, source: 'prompt:A4@150dpi' };
   return null;
 }
@@ -269,6 +298,8 @@ function analyzeIntent(prompt, input) {
   // Structured inputs are stronger evidence than keywords.
   if (opts.table) { scores.table += 5; evidence.table.push('input.table'); }
   if (opts.ruled) { scores.ruled += 5; evidence.ruled.push('input.ruled'); }
+  if (opts.diagram) { scores.diagram += 6; evidence.diagram.push('input.diagram'); }
+  if (opts.scene3d) { scores['3d'] += 6; evidence['3d'].push('input.scene3d'); }
   if (opts.referenceImage) { scores.reference += 5; evidence.reference.push('input.referenceImage'); }
   if (Array.isArray(opts.blocks) && opts.blocks.some((b) => b && b.type === 'table')) { scores.table += 2; evidence.table.push('blocks[table]'); }
 
@@ -359,7 +390,7 @@ function analyzeIntent(prompt, input) {
     reason = 'explicit designType "architecture" with a house and no city: drawn as an exterior (house as the main subject); add city words or buildings for a cityscape';
   }
   if (!type) {
-    const priority = ['reference', 'ruled', 'table', 'abstract', 'architecture', 'scene', 'character', 'landscape', 'card', 'poster', 'text'];
+    const priority = ['reference', 'diagram', '3d', 'ruled', 'table', 'abstract', 'architecture', 'scene', 'character', 'landscape', 'card', 'poster', 'text'];
     const ranked = priority.map((t) => [t, scores[t]]).sort((a, b) => b[1] - a[1] || priority.indexOf(a[0]) - priority.indexOf(b[0]));
     if (ranked[0][1] > 0) {
       type = ranked[0][0];
@@ -379,7 +410,7 @@ function analyzeIntent(prompt, input) {
   const appearance = Object.assign(parseAppearance(normalized), opts.appearance || {});
   const explicitCanvas = opts.width && opts.height
     ? { width: Number(opts.width), height: Number(opts.height), source: 'input' }
-    : parseCanvasFromPrompt(prompt);
+    : parseCanvasFromPrompt(prompt, opts.resolution);
 
   const result = {
     type,

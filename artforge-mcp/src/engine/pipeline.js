@@ -103,6 +103,7 @@ class Pipeline {
     const phaseMs = { docs: 0, draw: 0, deliver: 0, qa: 0, preview: 0, layout: 0 };
     const bridgeMetrics = Object.assign({}, this.bridge.metrics);
     const pages = [];
+    const createdDocIds = [];
     let review = null;
     this.logger.info('run-start', { runId, planId: plan.planId, ops: plan.ops.length, deadlineMs: this.deadlineMs });
 
@@ -207,7 +208,10 @@ class Pipeline {
         function afterStep(step, index, response) {
           timings.push({ op: step.op, ms: response.elapsedMs || null, page: page + 1 });
           const data = response.data || {};
-          if (step.createsDocument) documentId = data.documentId;
+          if (step.createsDocument) {
+            documentId = data.documentId;
+            if (documentId) createdDocIds.push(documentId);
+          }
           if (step.alias && data.layerId) layerIds[step.alias] = data.layerId;
           if (step.saveAs) saved[step.saveAs] = data;
           if (data.objectId && step.animates) {
@@ -360,6 +364,12 @@ class Pipeline {
       });
       return run;
     } catch (error) {
+      // Clean up any partial newly-created documents so failed executions never leave broken half-drawn docs behind.
+      if (!opts.documentId && createdDocIds.length) {
+        for (const orphanId of createdDocIds) {
+          try { await this.bridge.call('document.delete', { documentId: orphanId }); } catch { /* ignore cleanup error */ }
+        }
+      }
       setPhase(currentPhase, 'failed', error.message);
       this.logger.error('run-failed', {
         runId, planId: plan.planId, phase: currentPhase, code: error.code || 'PIPELINE_ERROR',
@@ -438,6 +448,29 @@ class Pipeline {
       if (!(plan.references && plan.references.enabled === false) && plan.colors && Array.isArray(plan.colors.colors) && plan.colors.colors.length) qaParams.palette = plan.colors.colors.slice(0, 12);
       const response = await this.bridge.call('qa.check', qaParams);
       qa = response.data || null;
+      // Automatic layout repair on fixable text/overlap/clipping/contrast defects
+      const FIXABLE_QA = new Set(['TEXT_OVERLAP', 'TEXT_OUTSIDE_CANVAS', 'TEXT_WORD_OVERFLOW', 'LOW_CONTRAST']);
+      const canSolve = plan.autoSolveLayout !== false && !ruledQa && qa && Array.isArray(qa.issues) && qa.issues.some((i) => FIXABLE_QA.has(i.code));
+      if (canSolve) {
+        try {
+          const solved = await this.bridge.call('layout.solve', { documentId });
+          if (solved.data && solved.data.fixedCount > 0) {
+            executed.push({ op: 'layout.solve', ok: true, note: `auto-repaired ${solved.data.fixedCount} layout/contrast defect(s)`, page: page + 1, durationMs: solved.durationMs });
+            await this.bridge.call('document.save', { documentId });
+            const reExported = await this.bridge.call('export.image', {
+              documentId,
+              format,
+              static: true,
+              outPath: path.join('outputs', `${plan.planId}${suffix}.${format === 'jpeg' ? 'jpg' : format}`),
+            });
+            Object.assign(exported, reExported);
+            const reInfo = await this.bridge.call('document.info', { documentId });
+            Object.assign(info, reInfo);
+            const reQa = await this.bridge.call('qa.check', qaParams);
+            qa = reQa.data || qa;
+          }
+        } catch { /* keep initial QA if solver unsupported */ }
+      }
     } catch (error) {
       // An older drawing tool without qa.check must not break delivery; the gap is reported, not hidden.
       qa = { ok: null, skipped: true, reason: error.message };
@@ -451,7 +484,7 @@ class Pipeline {
     }
     const verification = Pipeline.verify(plan, (info.data || {}).document, exported.data);
     const actualIds = new Set((((info.data || {}).document || {}).layers || []).flatMap((l) => l.objects || []).map((o) => o.id));
-    const pageSteps = executed.filter((step) => step.page === page + 1 && /^draw\./.test(step.op));
+    const pageSteps = executed.filter((step) => step.page === page + 1 && /^(?:draw\.|layout\.(?:diagram|table|flow))/.test(step.op));
     const expectedIds = pageSteps.flatMap((step) => step.objectId ? [step.objectId] : (step.objectIds || []));
     const absentIds = expectedIds.filter((id) => !actualIds.has(id));
     if (absentIds.length) verification.issues.push(`${absentIds.length} returned drawing objects are absent from the authoritative document`);

@@ -28,22 +28,22 @@ class ToolDocs {
     if (!this.opsSource || !fs.existsSync(this.opsSource)) return;
     const src = fs.readFileSync(this.opsSource, 'utf8');
     const add = (name) => { if (!this.supportedOps.has(name)) this.supportedOps.set(name, { summary: null }); };
-    for (const match of src.matchAll(/OPS\['([a-zA-Z]+(?:\.[a-zA-Z]+)*)'\]\s*=/g)) add(match[1]);
-    for (const match of src.matchAll(/OPS\.([a-zA-Z]+)\s*=/g)) add(match[1]);
+    for (const match of src.matchAll(/OPS\['([a-zA-Z0-9]+(?:\.[a-zA-Z0-9]+)*)'\]\s*=/g)) add(match[1]);
+    for (const match of src.matchAll(/OPS\.([a-zA-Z0-9]+)\s*=/g)) add(match[1]);
     // Ops registered in loops were invisible to the literal patterns above (draw.rect, draw.ellipse, …,
     // material.*), so tool docs reported them "NOT SUPPORTED" although the engine runs them.
     // 1) for (const [name, …] of Object.entries(MAP)) { OPS[name] = … }  → the keys of `const MAP = {…}`
     for (const loop of src.matchAll(/for\s*\(\s*const\s*\[\s*(\w+)[^\]]*\]\s*of\s*Object\.entries\(\s*(\w+)\s*\)\s*\)\s*\{?\s*OPS\[\s*\1\s*\]\s*=/g)) {
       const block = new RegExp(`const\\s+${loop[2]}\\s*=\\s*\\{([\\s\\S]*?)\\};`).exec(src);
-      if (block) for (const key of block[1].matchAll(/'([a-zA-Z]+(?:\.[a-zA-Z]+)+)'\s*:/g)) add(key[1]);
+      if (block) for (const key of block[1].matchAll(/'([a-zA-Z0-9]+(?:\.[a-zA-Z0-9]+)+)'\s*:/g)) add(key[1]);
     }
     // 2) for (const action of ['a', 'b']) OPS['prefix.' + action] = …
-    for (const loop of src.matchAll(/for\s*\(\s*const\s+(\w+)\s+of\s*\[([^\]]*)\]\s*\)\s*\{?\s*OPS\[\s*'([a-zA-Z.]+\.)'\s*\+\s*\1\s*\]\s*=/g)) {
-      for (const item of loop[2].matchAll(/'([a-zA-Z]+)'/g)) add(loop[3] + item[1]);
+    for (const loop of src.matchAll(/for\s*\(\s*const\s+(\w+)\s+of\s*\[([^\]]*)\]\s*\)\s*\{?\s*OPS\[\s*'([a-zA-Z0-9.]+\.)'\s*\+\s*\1\s*\]\s*=/g)) {
+      for (const item of loop[2].matchAll(/'([a-zA-Z0-9]+)'/g)) add(loop[3] + item[1]);
     }
     const docsBlock = /const\s+OP_DESCRIPTIONS\s*=\s*\{([\s\S]*?)\};/.exec(src);
     if (docsBlock) {
-      for (const match of docsBlock[1].matchAll(/'([a-zA-Z]+(?:\.[a-zA-Z]+)+)'\s*:\s*'((?:[^'\\]|\\.)*)'/g)) {
+      for (const match of docsBlock[1].matchAll(/'([a-zA-Z0-9]+(?:\.[a-zA-Z0-9]+)+)'\s*:\s*'((?:[^'\\]|\\.)*)'/g)) {
         const entry = this.supportedOps.get(match[1]) || { summary: null };
         entry.summary = match[2];
         this.supportedOps.set(match[1], entry);
@@ -94,8 +94,8 @@ class ToolDocs {
       }
       flush();
 
-      // Operation reference rows look like: | `draw.rect` | inputs | outputs |
-      const opRegex = /^\|[ \t]*`([a-z]+\.[a-zA-Z]+)`[ \t]*\|([^|\r\n]*)\|([^|\r\n]*)\|/gm;
+      // Operation reference rows look like: | `draw.rect` | inputs | outputs | or | `batch` | inputs | outputs |
+      const opRegex = /^\|[ \t]*`([a-z][a-zA-Z0-9]*(?:\.[a-zA-Z0-9]+)*)`[ \t]*\|([^|\r\n]*)\|([^|\r\n]*)\|/gm;
       let match = opRegex.exec(text);
       while (match) {
         if (!this.operations.has(match[1]) || file === '04-operations.md') this.operations.set(match[1], {

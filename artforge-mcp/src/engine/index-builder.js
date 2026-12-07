@@ -5,10 +5,11 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { loadCanvasModule } = require('./paths');
 const { extractSwatches, describePalette } = require('./swatches');
+const { profileForDesignSystem } = require('./design-archetypes');
 
 const INDEX_SCHEMA = 'artforge.references';
-// v2: palettes are read as palette cards (flat swatches + card background + mood tags), not global histograms.
-const INDEX_VERSION = 2;
+// v3: palettes include harmonic sub-palettes for combination sheets; designSystems include semantic domain profiles & tokens.
+const INDEX_VERSION = 3;
 
 function sha256(buffer) {
   return crypto.createHash('sha256').update(buffer).digest('hex');
@@ -138,6 +139,14 @@ async function buildReferenceIndex(paths, options) {
     analysis.swatchSource = card.swatches.length >= 2 ? 'flat-swatches' : 'histogram';
     analysis.collection = card.collection;
     analysis.mood = describePalette(card.swatches.length >= 2 ? card.swatches : []);
+    if (card.collection && analysis.colors.length >= 6) {
+      const sw = analysis.colors.filter((c) => c.role !== 'background');
+      const subPalettes = [];
+      for (let k = 0; k + 3 <= sw.length && subPalettes.length < 4; k += 4) {
+        subPalettes.push(sw.slice(k, k + 4).map((c) => c.hex));
+      }
+      if (subPalettes.length) analysis.subPalettes = subPalettes;
+    }
     palettes.push(Object.assign({
       id: `palette-${path.basename(file, path.extname(file)).replace(/[^A-Za-z0-9-]/g, '')}`,
       kind: 'palette',
@@ -153,13 +162,25 @@ async function buildReferenceIndex(paths, options) {
     const fullPath = path.join(paths.designSystemDir, file);
     const buffer = fs.readFileSync(fullPath);
     const analysis = await analyseImage(loadImage, createCanvas, fullPath, 6);
+    const id = `design-system-${path.basename(file, path.extname(file)).replace(/[^A-Za-z0-9-]/g, '')}`;
+    const rawId = `design-system-${path.basename(file, path.extname(file))}`;
+    const profile = profileForDesignSystem(rawId);
     designSystems.push(Object.assign({
-      id: `design-system-${path.basename(file, path.extname(file)).replace(/[^A-Za-z0-9-]/g, '')}`,
+      id,
       kind: 'design-system',
       file,
       path: fullPath,
       bytes: buffer.length,
       sha256: sha256(buffer),
+      archetype: profile.archetype,
+      domains: profile.domains,
+      tokens: {
+        gridColumns: profile.gridColumns,
+        spacingUnit: profile.spacingUnit,
+        cardRadius: profile.cardRadius,
+        shadowElevation: profile.shadowElevation,
+        surfaceOverlay: profile.surfaceOverlay,
+      },
     }, analysis));
   }
 

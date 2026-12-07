@@ -18,6 +18,31 @@ function isRtlText(text) {
   return typeof text === 'string' && RTL_RE.test(text);
 }
 
+const FONT_WEIGHT_KEYWORDS = {
+  thin: 100, hairline: 100,
+  extralight: 200, ultralight: 200,
+  light: 300,
+  normal: 400, regular: 400, book: 400,
+  medium: 500,
+  semibold: 600, demibold: 600,
+  bold: 700,
+  extrabold: 800, ultrabold: 800, heavy: 800,
+  black: 900, ultrablack: 900,
+};
+
+function parseFontWeight(raw) {
+  if (raw === undefined || raw === null || raw === '') return 400;
+  if (typeof raw === 'string') {
+    const key = raw.trim().toLowerCase().replace(/[\s_-]+/g, '');
+    if (FONT_WEIGHT_KEYWORDS[key] !== undefined) return FONT_WEIGHT_KEYWORDS[key];
+  }
+  const n = Number(raw);
+  if (Number.isFinite(n) && n >= 100 && n <= 900) {
+    return Math.min(900, Math.max(100, Math.round(n / 100) * 100));
+  }
+  return NaN;
+}
+
 function normalizeFont(input, field) {
   const font = Object.assign({}, DEFAULT_FONT, input || {});
   const name = field || 'font';
@@ -26,7 +51,7 @@ function normalizeFont(input, field) {
   const size = Number(font.size);
   assert(Number.isFinite(size) && size > 0 && size <= 2000, 'INVALID_FONT',
     `${name}.size must be a number between 1 and 2000`, { received: font.size });
-  const weight = Number(font.weight === undefined ? 400 : font.weight);
+  const weight = parseFontWeight(font.weight);
   assert([100, 200, 300, 400, 500, 600, 700, 800, 900].includes(weight), 'INVALID_FONT',
     `${name}.weight must be a CSS font weight (100..900)`, { received: font.weight });
   const style = font.style || 'normal';

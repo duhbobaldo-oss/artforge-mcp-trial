@@ -14,11 +14,12 @@ const { composeSceneSpec } = require('../scene-spec');
 const { composeStillLife } = require('./still-life');
 const { composeAbstract } = require('./abstract');
 const { composeTable, composeRuled, composeReference } = require('./documents');
+const { composeDiagram, composeScene3D } = require('./diagram-3d');
 const { hexToOklab, lch, harmonizeDetail, oklchToHex } = require('../swatches');
 const { mix, darken, lighten, hsl, contrast } = require('../color');
 const { motifOf } = require('../motifs');
 
-const COMPOSED_TYPES = new Set(['scene', 'character', 'landscape', 'architecture', 'table', 'ruled', 'reference', 'abstract']);
+const COMPOSED_TYPES = new Set(['scene', 'character', 'landscape', 'architecture', 'table', 'ruled', 'reference', 'abstract', 'diagram', '3d']);
 
 /** Which element ids each composer can draw; anything else requested is reported, not faked. */
 const SUPPORTED = {
@@ -27,6 +28,8 @@ const SUPPORTED = {
   landscape: ['sun', 'moon', 'stars', 'clouds', 'mountains', 'hills', 'sea', 'river', 'lake', 'trees', 'palms', 'dunes', 'rocks', 'boat', 'lighthouse', 'house', 'birds', 'flowers', 'grass', 'sky', 'garden', 'farm', 'fence'],
   architecture: ['building', 'tower', 'road', 'person', 'trees', 'clouds', 'sky', 'grass', 'garden'],
   abstract: ['shapes', 'lines', 'tiles', 'waves', 'spheres', 'ribbons', 'smoke', 'splash', 'speckles', 'flowers', 'birds', 'sea'],
+  diagram: ['diagram', 'shapes', 'lines'],
+  '3d': ['scene3d', 'building', 'tower', 'house', 'mountains', 'trees'],
   table: [], ruled: [], reference: [],
 };
 
@@ -104,18 +107,20 @@ function compose(intent, deps) {
     });
   }
   const furniture = ['desk', 'bookshelf', 'tv', 'sofa', 'armchair', 'lamp', 'rug', 'plant', 'frame', 'clock'];
-  if (intent.type === 'scene' && !working.elements.some((e) => furniture.includes(e.id))) {
-    for (const id of SUPPORTING.scene) { working.elements.push({ id, supporting: true }); added.push(id); }
-  } else if (intent.type === 'scene' && !working.elements.some((e) => e.id === 'window') && (intent.lighting === 'morning' || intent.lighting === 'sunset')) {
-    working.elements.push({ id: 'window', supporting: true });
-    added.push('window');
-  }
-  if (intent.type === 'scene' && working.elements.some((e) => e.id === 'person') && !working.elements.some((e) => e.id === 'armchair' || e.id === 'sofa')) {
-    working.elements.push({ id: 'armchair', supporting: true });
-    added.push('armchair');
-  }
-  if (intent.type === 'landscape' && !working.elements.length) {
-    for (const id of SUPPORTING.landscape) { working.elements.push({ id, supporting: true }); added.push(id); }
+  if (!input.sceneSpec) {
+    if (intent.type === 'scene' && !working.elements.some((e) => furniture.includes(e.id))) {
+      for (const id of SUPPORTING.scene) { working.elements.push({ id, supporting: true }); added.push(id); }
+    } else if (intent.type === 'scene' && !working.elements.some((e) => e.id === 'window') && (intent.lighting === 'morning' || intent.lighting === 'sunset')) {
+      working.elements.push({ id: 'window', supporting: true });
+      added.push('window');
+    }
+    if (intent.type === 'scene' && working.elements.some((e) => e.id === 'person') && !working.elements.some((e) => e.id === 'armchair' || e.id === 'sofa')) {
+      working.elements.push({ id: 'armchair', supporting: true });
+      added.push('armchair');
+    }
+    if (intent.type === 'landscape' && !working.elements.length) {
+      for (const id of SUPPORTING.landscape) { working.elements.push({ id, supporting: true }); added.push(id); }
+    }
   }
 
   P.push({
@@ -135,6 +140,8 @@ function compose(intent, deps) {
     case 'ruled': meta = composeRuled(P, ctx); break;
     case 'reference': meta = composeReference(P, ctx); break;
     case 'abstract': meta = composeAbstract(P, ctx); break;
+    case 'diagram': meta = composeDiagram(P, ctx); break;
+    case '3d': meta = composeScene3D(P, ctx); break;
     default: throw new Error(`no composer for ${intent.type}`);
   }
   // Whole-image finishing chosen by the composer (haze, grade, grain…) is applied by the engine on render.

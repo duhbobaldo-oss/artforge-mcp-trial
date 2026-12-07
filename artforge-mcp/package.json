@@ -1,6 +1,6 @@
 {
   "name": "artforge-ai-mcp",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "description": "ArtForge AI MCP server module: design planning, skill router, reference index and drawing-engine bridge, exposed over MCP (JSON-RPC). Used by the root server.js.",
   "main": "src/index.js",

@@ -113,6 +113,8 @@ function summarisePalette(palette) {
 }
 
 function summariseDesignSystem(entry) {
+  const { profileForDesignSystem } = require('./design-archetypes');
+  const profile = profileForDesignSystem(entry.id);
   return {
     id: entry.id,
     file: entry.file,
@@ -120,6 +122,15 @@ function summariseDesignSystem(entry) {
     aspect: entry.aspect,
     contrast: entry.contrast,
     edgeDensity: entry.edgeDensity,
+    archetype: entry.archetype || profile.archetype,
+    domains: entry.domains || profile.domains,
+    tokens: entry.tokens || {
+      gridColumns: profile.gridColumns,
+      spacingUnit: profile.spacingUnit,
+      cardRadius: profile.cardRadius,
+      shadowElevation: profile.shadowElevation,
+      surfaceOverlay: profile.surfaceOverlay,
+    },
     colors: entry.colors.map((color) => color.hex),
   };
 }
@@ -216,7 +227,15 @@ class ReferenceLibrary {
           reasons.push(`hue match (delta ${best.toFixed(0)} deg)`);
         }
       }
-      if (palette.collection) { score -= 3; reasons.push('combination sheet (several palettes): penalised'); }
+      if (palette.collection) {
+        if (Array.isArray(palette.subPalettes) && palette.subPalettes.length && (matched.length || wantedHues.length)) {
+          score -= 0.4;
+          reasons.push('combination sheet: coherent sub-palette extracted');
+        } else {
+          score -= 2.2;
+          reasons.push('combination sheet (several palettes): penalised');
+        }
+      }
       if (palette.swatchSource === 'histogram') score -= 1;
       score += Math.min(1, palette.contrast * 1.5) * 0.3;
       score += tieBreak(text, palette.id) * 0.6;
@@ -234,7 +253,10 @@ class ReferenceLibrary {
    */
   colorLayer(entry, prompt, intent) {
     const palette = entry.palette;
-    const hexes = palette.colors.map((c) => c.hex);
+    const baseHexes = (palette.collection && Array.isArray(palette.subPalettes) && palette.subPalettes.length)
+      ? palette.subPalettes[0]
+      : palette.colors.map((c) => c.hex);
+    const hexes = baseHexes;
     const wanted = wantedTags(String(prompt || '').toLowerCase(), intent);
     const tags = moodOf(palette).tags;
     const { deriveLayer } = require('./swatches');
@@ -244,23 +266,33 @@ class ReferenceLibrary {
     return { colors: hexes, derived: null, from: palette.id };
   }
 
-  /** Pick exactly one styleguide: tone match plus aspect-ratio proximity. */
-  scoreDesignSystems(prompt, canvas) {
+  /** Pick exactly one styleguide: semantic domain match + tone match + aspect-ratio proximity + deterministic variety. */
+  scoreDesignSystems(prompt, canvas, intent) {
     const index = this.load();
     const text = String(prompt || '').toLowerCase();
-    const wantsDark = /داكن|غامق|dark|ليلي|night/.test(text);
-    const wantsLight = /فاتح|مشرق|light|نهاري|bright/.test(text);
+    const { detectDomains, profileForDesignSystem } = require('./design-archetypes');
+    const wantedDomains = detectDomains(prompt, intent);
+    const wantsDark = /داكن|غامق|dark|ليلي|night|hud|cyber|سايبر/.test(text);
+    const wantsLight = /فاتح|مشرق|light|نهاري|bright|ورقة|مسطر|درس/.test(text);
     const targetAspect = canvas ? canvas.width / canvas.height : 1;
     return index.designSystems.map((entry) => {
       let score = 0;
       const reasons = [];
+      const profile = profileForDesignSystem(entry.id);
+      const domains = entry.domains || profile.domains || [];
+      const matchedDomains = wantedDomains.filter((d) => domains.includes(d));
+      if (matchedDomains.length) {
+        score += matchedDomains.length * 2.4;
+        reasons.push(`domain match: ${matchedDomains.join(', ')} (${entry.archetype || profile.archetype})`);
+      }
       if (wantsDark && entry.tone === 'dark') { score += 2; reasons.push('dark tone'); }
       if (wantsLight && entry.tone === 'light') { score += 2; reasons.push('light tone'); }
       const aspectDelta = Math.abs(Math.log(entry.aspect / targetAspect));
       score += Math.max(0, 1.5 - aspectDelta);
       if (aspectDelta < 0.2) reasons.push('aspect close to canvas');
-      score += entry.edgeDensity * 2;
-      return { designSystem: entry, score: Number(score.toFixed(4)), reasons };
+      score += Math.min(0.6, entry.edgeDensity * 1.2);
+      score += tieBreak(text, entry.id) * 0.45;
+      return { designSystem: Object.assign({}, entry, { archetype: entry.archetype || profile.archetype, domains, tokens: entry.tokens || profile }), score: Number(score.toFixed(4)), reasons };
     }).sort((a, b) => b.score - a.score || a.designSystem.id.localeCompare(b.designSystem.id));
   }
 }

@@ -184,19 +184,39 @@ function normalizeObject(input, label) {
       assert(Array.isArray(input.points) && input.points.length >= 2, 'INVALID_POINTS',
         `${objectLabel}.points needs at least two {x,y} points`);
       const obj = Object.assign(common, {
-        points: input.points.map((p, i) => ({
-          x: number(p.x, `${objectLabel}.points[${i}].x`),
-          y: number(p.y, `${objectLabel}.points[${i}].y`),
-        })),
+        points: input.points.map((p, i) => {
+          const px = Array.isArray(p) ? p[0] : (p && p.x);
+          const py = Array.isArray(p) ? p[1] : (p && p.y);
+          return {
+            x: number(px, `${objectLabel}.points[${i}].x`),
+            y: number(py, `${objectLabel}.points[${i}].y`),
+          };
+        }),
         closed: input.closed === undefined ? true : Boolean(input.closed),
         fill: normalizePaint(input.fill === undefined ? defaultShapeFill(input) : input.fill, `${objectLabel}.fill`),
       });
       return Object.assign(obj, normalizeStroke(input, objectLabel));
     }
     case 'path': {
-      assert(Array.isArray(input.segments) && input.segments.length >= 2, 'INVALID_PATH',
+      let rawSegments = input.segments;
+      if (!Array.isArray(rawSegments) && typeof input.d === 'string' && input.d.trim()) {
+        // Parse standard SVG path d strings (M, L, Q, C, Z) into ArtForge segments.
+        rawSegments = [];
+        const tokens = input.d.match(/[MLQCZmlqcz]|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g) || [];
+        let ti = 0; let cmd = '';
+        const nextNum = () => Number(tokens[ti++]);
+        while (ti < tokens.length) {
+          if (/^[MLQCZmlqcz]$/.test(tokens[ti])) cmd = tokens[ti++].toUpperCase();
+          if (cmd === 'Z') { rawSegments.push({ op: 'Z' }); cmd = ''; }
+          else if (cmd === 'M' || cmd === 'L') { rawSegments.push({ op: cmd, x: nextNum(), y: nextNum() }); if (cmd === 'M') cmd = 'L'; }
+          else if (cmd === 'Q') rawSegments.push({ op: 'Q', cx: nextNum(), cy: nextNum(), x: nextNum(), y: nextNum() });
+          else if (cmd === 'C') rawSegments.push({ op: 'C', c1x: nextNum(), c1y: nextNum(), c2x: nextNum(), c2y: nextNum(), x: nextNum(), y: nextNum() });
+          else break;
+        }
+      }
+      assert(Array.isArray(rawSegments) && rawSegments.length >= 2, 'INVALID_PATH',
         `${objectLabel}.segments needs at least two segments`);
-      const segments = input.segments.map((seg, i) => {
+      const segments = rawSegments.map((seg, i) => {
         const op = String(seg.op || '').toUpperCase();
         assert(['M', 'L', 'Q', 'C', 'Z'].includes(op), 'INVALID_PATH',
           `${objectLabel}.segments[${i}].op must be one of M, L, Q, C, Z`, { received: seg.op });
@@ -207,14 +227,14 @@ function normalizeObject(input, label) {
           y: number(seg.y, `${objectLabel}.segments[${i}].y`),
         };
         if (op === 'Q') {
-          point.cx = number(seg.cx, `${objectLabel}.segments[${i}].cx`);
-          point.cy = number(seg.cy, `${objectLabel}.segments[${i}].cy`);
+          point.cx = number(seg.cx !== undefined ? seg.cx : seg.x1, `${objectLabel}.segments[${i}].cx`);
+          point.cy = number(seg.cy !== undefined ? seg.cy : seg.y1, `${objectLabel}.segments[${i}].cy`);
         }
         if (op === 'C') {
-          point.c1x = number(seg.c1x, `${objectLabel}.segments[${i}].c1x`);
-          point.c1y = number(seg.c1y, `${objectLabel}.segments[${i}].c1y`);
-          point.c2x = number(seg.c2x, `${objectLabel}.segments[${i}].c2x`);
-          point.c2y = number(seg.c2y, `${objectLabel}.segments[${i}].c2y`);
+          point.c1x = number(seg.c1x !== undefined ? seg.c1x : seg.x1, `${objectLabel}.segments[${i}].c1x`);
+          point.c1y = number(seg.c1y !== undefined ? seg.c1y : seg.y1, `${objectLabel}.segments[${i}].c1y`);
+          point.c2x = number(seg.c2x !== undefined ? seg.c2x : seg.x2, `${objectLabel}.segments[${i}].c2x`);
+          point.c2y = number(seg.c2y !== undefined ? seg.c2y : seg.y2, `${objectLabel}.segments[${i}].c2y`);
         }
         return point;
       });

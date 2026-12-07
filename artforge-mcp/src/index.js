@@ -43,15 +43,27 @@ function createMcpEngine(options) {
     autoStart: opts.autoStart,
     logger: createLogger('bridge', { dir: logDir }),
   });
-  const generativeImages = new GenerativeImageAdapter(Object.assign({}, opts.generativeImages || require('./engine/owner-generation-config').ownerGenerationConfig(dataDir, paths), {
+  const ownerGen = opts.generativeImages || require('./engine/owner-generation-config').ownerGenerationConfig(dataDir, paths);
+  const generativeImages = new GenerativeImageAdapter(Object.assign({}, ownerGen, {
     validatePng: require('./engine/png-contract').validatePng,
     resolveReference: documentId => require('./engine/generation-reference').documentReference(bridge, documentId),
   }));
   const artifacts = new (require('./engine/artifact-store').ArtifactStore)({dir:path.join(dataDir,'artifacts'),allowedRoots:opts.artifactRoots || [path.join(projectRoot,'outputs'),path.join(projectRoot,'dev-runtime'),path.join(paths.drawingTool,'data','exports')]});
-  const generationJobs = new (require('./engine/generation-jobs').GenerationJobs)({
-    ...(opts.generationJobs || {}), dir: path.join(dataDir, 'generation-jobs'),
-    deliver: (spec, bytes, context) => require('./engine/generated-document').createGeneratedDocument(bridge, spec, bytes, { ...context, artifacts }),
-  });
+  const jobsConfig = opts.generationJobs || require('./engine/owner-generation-config').ownerGenerationJobsConfig(dataDir, paths);
+  let generationJobs;
+  try {
+    generationJobs = new (require('./engine/generation-jobs').GenerationJobs)({
+      ...jobsConfig, dir: path.join(dataDir, 'generation-jobs'),
+      deliver: (spec, bytes, context) => require('./engine/generated-document').createGeneratedDocument(bridge, spec, bytes, { ...context, artifacts }),
+    });
+  } catch (err) {
+    if (!opts.generationJobs && err && err.code === 'GENERATION_STORE_LOCKED') {
+      logger.warn('generation-jobs-lock-held', { code: err.code });
+      generationJobs = new (require('./engine/generation-jobs').GenerationJobs)({ enabled: false });
+    } else {
+      throw err;
+    }
+  }
   const pipeline = new Pipeline({ bridge, docs, library, stateDir, knowledge, logger });
 
   return {
@@ -69,7 +81,7 @@ function createMcpEngine(options) {
     generativeImages,
     generationJobs,
     // Trusted application configuration, never taken from a tool request.
-    generationOwner: opts.generationJobs?.ownerId || null,
+    generationOwner: jobsConfig?.ownerId || null,
     artifacts,
     featureStatus: require('./engine/features').status,
     previewGeneratedImage: image => require('./engine/generated-preview').generatedPreview(image, require('./engine/paths').loadCanvasModule(paths.drawingTool)),

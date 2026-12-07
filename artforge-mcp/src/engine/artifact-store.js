@@ -4,7 +4,7 @@ const MIME={svg:'image/svg+xml',pdf:'application/pdf',bundle:'application/zip',p
 function fail(code,message){throw Object.assign(new Error(message),{code});}
 const sha=b=>crypto.createHash('sha256').update(b).digest('hex');
 class ArtifactStore {
- constructor(options){this.dir=path.resolve(options.dir);this.roots=options.allowedRoots.map(r=>path.resolve(r));this.maxBytes=options.maxBytes||8*1024*1024;this.maxCount=options.maxCount||64;this.ttlMs=options.ttlMs||7*86400000;fs.mkdirSync(this.dir,{recursive:true});}
+ constructor(options){this.dir=path.resolve(options.dir);this.roots=options.allowedRoots.map(r=>path.resolve(r));this.maxBytes=options.maxBytes||64*1024*1024;this.maxCount=options.maxCount||256;this.ttlMs=options.ttlMs||14*86400000;fs.mkdirSync(this.dir,{recursive:true});}
  parse(id){const v=String(id||'').replace(/^artforge:\/\/artifact\//,'');if(!/^af_[a-f0-9]{32}$/.test(v))fail('INVALID_ARTIFACT_ID','Invalid artifact identifier');return v;}
  locked(fn){
   const lock=path.join(this.dir,'.lock'),token=process.pid+'_'+crypto.randomBytes(8).toString('hex'),owner=path.join(lock,token),deadline=Date.now()+3000;

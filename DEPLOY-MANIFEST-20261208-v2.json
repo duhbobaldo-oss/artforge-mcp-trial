@@ -1,0 +1,44 @@
+{
+  "version": "2.0.0",
+  "build": "artforge-v2.0.0-ultra-20261208",
+  "timestamp": "2026-12-07T23:03:36.931Z",
+  "sourceSha256": "d24154341284618099d21fbefbf1f70fdd8e942b51917cddfae7d61e01f6bc13",
+  "drawingToolSha256": "d7d9cd1101180e12eefa143fac419e704a36d5da047089eebec62ede6ec1207d",
+  "testSuites": {
+    "drawingTool": {
+      "passed": 161,
+      "failed": 0,
+      "total": 161
+    },
+    "artforgeMcp": {
+      "passed": 214,
+      "failed": 0,
+      "total": 214
+    }
+  },
+  "operations": {
+    "supported": 141,
+    "documented": 155,
+    "undocumented": 0
+  },
+  "skills": {
+    "templates": 14,
+    "totalGuides": 39,
+    "specialistPersonas": 8
+  },
+  "knowledge": {
+    "books": 9,
+    "groundedRules": 42,
+    "ungroundedRules": 0,
+    "designSystems": 21,
+    "palettes": 74,
+    "indexVersion": 3
+  },
+  "benchmarks": {
+    "dngDzleGeometryMs": 199,
+    "arabicCardsMs": 330,
+    "scene3dIsometric4kMs": 184,
+    "ultraHd8kMs": 2001,
+    "peakRssMb": 358
+  }
+}

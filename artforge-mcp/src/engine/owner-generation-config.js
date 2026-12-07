@@ -14,8 +14,35 @@ function ownerGenerationConfig(dataDir, paths, dependencies = {}) {
     credentials: (dependencies.credentials || require('./wrangler-credentials').wranglerCredentials)(cfg.wranglerCli),
     canvasModule: dependencies.canvas || require('./paths').loadCanvasModule(paths.drawingTool),
     budgetDir: path.join(dataDir, 'cloudflare-budget') });
-  return { enabled: true, timeoutMs: 100000, provider: { id: provider.id, supportsReferenceImage: true,
-    generate: (input, context) => provider.generate({version:1, prompt:input.prompt, width:input.width, height:input.height, seed:7, operationId:context.operationId},
-      {signal:context.signal, referenceImage:input.referenceImage, jobId:'owner_'+crypto.createHash('sha256').update(context.operationId).digest('hex')}) } };
+  return {
+    enabled: true,
+    timeoutMs: 100000,
+    retries: Number.isInteger(cfg.retries) ? cfg.retries : 2,
+    maxReceipts: Number.isInteger(cfg.maxReceipts) ? cfg.maxReceipts : 512,
+    automaticRouting: cfg.automaticRouting !== false,
+    provider: {
+      id: provider.id,
+      profileHash: crypto.createHash('sha256').update(`${cfg.provider}:${cfg.accountId}:v2`).digest('hex'),
+      supportsReferenceImage: true,
+      generate: (input, context) => provider.generate({ version: 1, prompt: input.prompt, width: input.width, height: input.height, seed: input.seed || 7, operationId: context.operationId || input.operationId },
+        { signal: context.signal, referenceImage: input.referenceImage, jobId: context.jobId || ('owner_' + crypto.createHash('sha256').update(context.operationId || input.operationId || 'job').digest('hex')) }),
+    },
+  };
 }
-module.exports = { ownerGenerationConfig };
+
+function ownerGenerationJobsConfig(dataDir, paths, dependencies = {}) {
+  const base = ownerGenerationConfig(dataDir, paths, dependencies);
+  if (!base.enabled || !base.provider) return {};
+  return {
+    enabled: true,
+    ownerId: 'owner_default',
+    recoverStaleLock: true,
+    maxJobs: 128,
+    maxReceipts: 2048,
+    maxPending: 8,
+    timeoutMs: 120000,
+    provider: base.provider,
+  };
+}
+
+module.exports = { ownerGenerationConfig, ownerGenerationJobsConfig };

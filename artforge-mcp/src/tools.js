@@ -22,14 +22,14 @@ const WIDGET_TOOL_META = {
 const PLAN_PROPERTIES = {
   sceneSpec: {
     type: 'object',
-    description: 'Model-authored geometry. Read guide=model-drawing and exact operation docs. Coordinates are canvas pixels; colour tokens bind selected reference roles: $color.accent/background/backgroundAlt/secondary/text. No file/network operations.',
+    description: 'Model-authored geometry (v1: 80 elements / 20 layers / 1200 ops; v2: 400 elements / 64 layers / 5000 ops + 3D/diagram/shape/network ops). Read guide=model-drawing. Coordinates are canvas pixels; colour tokens bind selected reference roles: $color.accent/background/backgroundAlt/secondary/text. No file/network operations.',
     required: ['version', 'elements', 'layers', 'operations'],
     properties: {
-      version: { type: 'integer', enum: [1] },
-      elements: { type: 'array', minItems: 1, maxItems: 80, items: { type: 'object', required: ['id', 'description'], properties: { id: { type: 'string' }, description: { type: 'string', maxLength: 500 } }, additionalProperties: false } },
-      layers: { type: 'array', minItems: 1, maxItems: 20, items: { type: 'object', required: ['id'], properties: { id: { type: 'string' }, name: { type: 'string' } }, additionalProperties: false } },
-      operations: { type: 'array', minItems: 1, maxItems: 1200, items: { type: 'object', required: ['op', 'layer', 'element', 'params'], properties: { op: { type: 'string', enum: Array.from(require('./engine/scene-spec').DRAW_OPS) }, layer: { type: 'string' }, element: { type: 'string' }, params: { type: 'object' }, note: { type: 'string' } }, additionalProperties: false } },
-      referenceApplications: { type: 'array', maxItems: 20, items: { type: 'object', required: ['sourceId', 'decision', 'operationIndexes'], properties: { sourceId: { type: 'string' }, decision: { type: 'string' }, operationIndexes: { type: 'array', minItems: 1, items: { type: 'integer', minimum: 0 } } }, additionalProperties: false } },
+      version: { type: 'integer', enum: [1, 2] },
+      elements: { type: 'array', minItems: 1, maxItems: 400, items: { type: 'object', required: ['id', 'description'], properties: { id: { type: 'string' }, description: { type: 'string', maxLength: 500 } }, additionalProperties: false } },
+      layers: { type: 'array', minItems: 1, maxItems: 64, items: { type: 'object', required: ['id'], properties: { id: { type: 'string' }, name: { type: 'string' } }, additionalProperties: false } },
+      operations: { type: 'array', minItems: 1, maxItems: 5000, items: { type: 'object', required: ['op', 'layer', 'element', 'params'], properties: { op: { type: 'string', enum: Array.from(require('./engine/scene-spec').DRAW_OPS_V2) }, layer: { type: 'string' }, element: { type: 'string' }, params: { type: 'object' }, note: { type: 'string' } }, additionalProperties: false } },
+      referenceApplications: { type: 'array', maxItems: 40, items: { type: 'object', required: ['sourceId', 'decision', 'operationIndexes'], properties: { sourceId: { type: 'string' }, decision: { type: 'string' }, operationIndexes: { type: 'array', minItems: 1, items: { type: 'integer', minimum: 0 } } }, additionalProperties: false } },
     },
     additionalProperties: false,
   },
@@ -55,8 +55,25 @@ const PLAN_PROPERTIES = {
   bodyFont: { type: 'string', description: 'Body font family (default Tajawal, bundled).' },
   designType: {
     type: 'string',
-    enum: ['text', 'poster', 'table', 'ruled', 'scene', 'character', 'landscape', 'architecture', 'abstract', 'card', 'reference'],
-    description: 'Force the design type. Omit to let ArtForge detect it from the prompt (a room/landscape/building request is DRAWN, not turned into a text card).',
+    enum: ['text', 'poster', 'table', 'ruled', 'diagram', '3d', 'scene', 'character', 'landscape', 'architecture', 'abstract', 'card', 'reference'],
+    description: 'Force the design type. Omit to let ArtForge detect it from the prompt (a room/landscape/building/diagram/3d request is DRAWN, not turned into a text card).',
+  },
+  diagram: {
+    type: 'object',
+    description: 'Structured educational/geometric diagram spec for designType="diagram": {kind:"grid"|"geometry"|"cards"|"flowchart", rows?, cols?, cells?, angles?, sequences?, items?, nodes?, edges?, title?}. Zero-overlap auto-fitted layout.',
+  },
+  scene3d: {
+    type: 'object',
+    description: 'Structured 3D isometric/perspective vector scene spec for designType="3d": {camera:{projection:"isometric"|"perspective",...}, light:{direction:[x,y,z]}, objects:[{type:"box"|"tower"|"cylinder"|"pyramid"|"sphere"|"pin"|"stairs"|"terrain", at:[x,y,z], size?, color?, ...}]}.',
+  },
+  resolution: {
+    type: 'string',
+    enum: ['1080p', '2k', '4k', '8k'],
+    description: 'Optional resolution preset (1080p, 2k, 4k = 3840x2160, 8k = 7680x4320); explicit width/height override.',
+  },
+  autoSolveLayout: {
+    type: 'boolean',
+    description: 'Default true. Automatically runs layout.solve if pixel QA detects text overlap, overflow, clipping, or low contrast.',
   },
   elements: { type: 'array', items: { type: 'string' }, description: 'Visual elements that must appear (e.g. ["bookshelf","tv","person"]). Merged with elements detected in the prompt; any element ArtForge cannot draw is reported, never faked.' },
   lighting: { type: 'string', enum: ['morning', 'night', 'sunset', 'overcast'], description: 'Scene lighting (scenes, landscapes, architecture).' },
@@ -323,13 +340,15 @@ function buildTools(engine) {
           // Which copy/build answers this call (lets a client confirm it reaches the intended deployment).
           build: {
             sourceSha256: require('./engine/build-info').sourceSha256,
-            label: process.env.ARTFORGE_BUILD_LABEL || 'photoshop-p1-p8-20261108',
+            drawingToolSha256: require('./engine/build-info').drawingToolSha256,
+            label: process.env.ARTFORGE_BUILD_LABEL || 'artforge-v2.0-ultra-20261208',
+            builtAt: require('./engine/build-info').builtAt,
             codeRoot: path.resolve(__dirname, '..', '..'),
-            designTypes: ['text', 'poster', 'table', 'ruled', 'scene', 'character', 'landscape', 'architecture', 'abstract', 'card', 'reference'],
+            designTypes: ['text', 'poster', 'table', 'ruled', 'diagram', '3d', 'scene', 'character', 'landscape', 'architecture', 'abstract', 'card', 'reference'],
             abstractStyles: ['geometric', 'clay', 'fluid', 'splash', 'ornamental'],
             agentGuides: Object.keys(SKILL_GUIDES),
             features: engine.featureStatus(),
-            modelDrawing: { sceneSpecVersion: 1, cachedSchemaTransport: { tool: 'artforge_tool_op', op: 'design.plan', params: 'same inputs as artforge_plan_design, including sceneSpec', guideQuery: 'artforge_tool_docs query=model-drawing' }, guide: 'model-drawing', primitiveOperations: Array.from(require('./engine/scene-spec').DRAW_OPS), limits: { elements: 80, layers: 20, operations: 1200 }, colourBindings: ['$color.background', '$color.backgroundAlt', '$color.accent', '$color.secondary', '$color.text'], visualAcceptance: 'requires preview inspection by a vision-capable caller' },
+            modelDrawing: { sceneSpecVersion: 2, supportedVersions: [1, 2], cachedSchemaTransport: { tool: 'artforge_tool_op', op: 'design.plan', params: 'same inputs as artforge_plan_design, including sceneSpec', guideQuery: 'artforge_tool_docs query=model-drawing' }, guide: 'model-drawing', primitiveOperations: Array.from(require('./engine/scene-spec').DRAW_OPS_V2), limits: { v1: { elements: 80, layers: 20, operations: 1200 }, v2: { elements: 400, layers: 64, operations: 5000 } }, colourBindings: ['$color.background', '$color.backgroundAlt', '$color.accent', '$color.secondary', '$color.text'], visualAcceptance: 'requires preview inspection by a vision-capable caller' },
           },
           sequence: [
             '① محرك الفهرسة والمهارات والتوجيه',

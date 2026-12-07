@@ -1,6 +1,6 @@
 {
   "name": "artforge-drawing-tool",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "description": "ArtForge drawing engine: programmatic canvas (Skia via @napi-rs/canvas) with Arabic RTL text shaping, layers, gradients, animation and PNG/JPEG/WebP export. Used by the root server.js.",
   "main": "src/index.js",

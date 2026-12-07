@@ -1,0 +1,106 @@
+{
+  "schema": "artforge.design-inspirations",
+  "version": 1,
+  "description": "Distilled parametric design archetypes, gradient harmonies, and structural tokens inspired by curated UI, real-estate, editorial, educational, 3D, and game design references. Strict content isolation: zero dummy text or source artwork copied.",
+  "gradientPresets": [
+    { "id": "grad-obsidian-gold", "name": "Obsidian & Champagne Gold", "mood": ["luxury", "dark", "real-estate"], "angle": 135, "stops": [{ "offset": 0, "color": "#0b1626" }, { "offset": 0.55, "color": "#162944" }, { "offset": 1, "color": "#c59b48" }] },
+    { "id": "grad-terracotta-crease", "name": "Architectural Amber Crease", "mood": ["warm", "editorial", "cover", "architecture"], "angle": 118, "stops": [{ "offset": 0, "color": "#273b4a" }, { "offset": 0.48, "color": "#df7a38" }, { "offset": 1, "color": "#ede2d5" }] },
+    { "id": "grad-space-cadet-flame", "name": "Space Cadet & Electric Flame", "mood": ["vivid", "poster", "modern"], "angle": 145, "stops": [{ "offset": 0, "color": "#1e223d" }, { "offset": 0.62, "color": "#2d3359" }, { "offset": 1, "color": "#f54f1b" }] },
+    { "id": "grad-cyber-coral-hud", "name": "System OS Coral HUD", "mood": ["neon", "dark", "ui", "gaming"], "angle": 130, "stops": [{ "offset": 0, "color": "#1f292e" }, { "offset": 0.65, "color": "#2f3d44" }, { "offset": 1, "color": "#ff6b8b" }] },
+    { "id": "grad-soft-lavender-morph", "name": "Soft Morphed Lavender", "mood": ["pastel", "soft", "light", "ui"], "angle": 125, "stops": [{ "offset": 0, "color": "#fbf8f1" }, { "offset": 0.55, "color": "#efeaf9" }, { "offset": 1, "color": "#b3a1e8" }] },
+    { "id": "grad-product-tangerine", "name": "Tactile Product Tangerine", "mood": ["vivid", "light", "ui"], "angle": 110, "stops": [{ "offset": 0, "color": "#f59432" }, { "offset": 1, "color": "#ea4c1d" }] },
+    { "id": "grad-emerald-royal", "name": "Royal Emerald & Ivory", "mood": ["luxury", "nature", "arabic"], "angle": 140, "stops": [{ "offset": 0, "color": "#09261e" }, { "offset": 0.6, "color": "#134e3e" }, { "offset": 1, "color": "#d4af37" }] },
+    { "id": "grad-arctic-neumorph", "name": "Arctic Lesson Surface", "mood": ["light", "muted", "education"], "angle": 160, "stops": [{ "offset": 0, "color": "#e8edf2" }, { "offset": 1, "color": "#cfd8e2" }] }
+  ],
+  "pillAccentSeries": [
+    "#f5c242", "#f27348", "#63b353", "#4ac0d5", "#3373ae", "#8d68ae", "#e92e8b", "#8e7766", "#14b8a6"
+  ],
+  "archetypes": [
+    {
+      "id": "modular-pill-lesson",
+      "name": "شبكة البطاقات التعليمية ذات الشارات العلوية",
+      "nameEn": "Modular Top-Pill Lesson Grid",
+      "domains": ["education", "infographic", "diagram", "steps"],
+      "persona": "persona-diagram-architect",
+      "tokens": { "spacingUnit": 8, "marginRatio": 0.06, "cardRadius": 22, "pillHeightRatio": 0.085, "shadowBlur": 26, "shadowAlpha": 0.14, "surface": "#f3f6f9", "backdrop": "#dce3ea", "dividerAlpha": 0.18 },
+      "rules": [
+        "Place a rounded semantic color pill centered on the top border of each modular card to encode category or step order.",
+        "Keep card interior structured into 3 non-overlapping zones: header + icon row, 1px subtle divider rule, and wrapped body copy.",
+        "Maintain outer gutter >= 1.5x inner card padding so cards read as distinct cognitive units."
+      ]
+    },
+    {
+      "id": "luxury-realty-brochure",
+      "name": "بروشور عقاري وتجاري فاخر بشريط ثقة سفلي",
+      "nameEn": "Luxury Real-Estate Split & Trust-Bar",
+      "domains": ["real-estate", "brochure", "promotion", "luxury", "poster"],
+      "persona": "persona-graphic-designer",
+      "tokens": { "spacingUnit": 8, "marginRatio": 0.065, "cardRadius": 999, "ctaHeight": 56, "trustBarRatio": 0.22, "primaryInk": "#0f1c2e", "goldAccent": "#c59b48", "ivoryCalm": "#f6f3ec", "navyBar": "#0b1828" },
+      "rules": [
+        "Reserve a calm upper or side zone (35-48% of canvas) with zero visual clutter for serif/Amiri display typography.",
+        "Pair deep navy/obsidian ink with champagne-gold accents and a single high-contrast pill CTA.",
+        "Anchor multi-pillar value propositions in a solid dark footer bar divided by 1px vertical gold/translucent hairlines."
+      ]
+    },
+    {
+      "id": "architectural-crease-cover",
+      "name": "غلاف تقرير تنفيذي بطيّات ضوئية هندسية",
+      "nameEn": "Executive Architectural Light-Fold Cover",
+      "domains": ["cover", "report", "editorial", "architecture"],
+      "persona": "persona-editorial-producer",
+      "tokens": { "spacingUnit": 8, "marginRatio": 0.08, "cardRadius": 12, "ridgeContrast": 0.42, "typeScale": 1.333 },
+      "rules": [
+        "Build background depth from 2-3 intersecting geometric planes with opposing linear gradients so edges form crisp light ridges.",
+        "Place title, subtitle, and document metadata on an asymmetric Swiss grid aligned to the calmest plane."
+      ]
+    },
+    {
+      "id": "dark-hud-os",
+      "name": "واجهة نظام وألعاب داكنة بتوهج حواف تقني",
+      "nameEn": "Dark Cyber / Game HUD System",
+      "domains": ["game", "hud", "ui", "dashboard", "cyber"],
+      "persona": "persona-game-designer",
+      "tokens": { "spacingUnit": 8, "marginRatio": 0.05, "cardRadius": 14, "rimStrokeWidth": 1.5, "glowBlur": 18, "surface": "#253036", "panel": "#1b2429", "neonAccent": "#ff758f", "secondaryAccent": "#38bdf8" },
+      "rules": [
+        "Keep center viewport clear or focal; anchor status modules, bars, and minimaps/KPIs to structured perimeter zones.",
+        "Use 1-1.5px luminous rim strokes and subtle outer glow only on active/hover states to preserve instant state readability."
+      ]
+    },
+    {
+      "id": "tactile-product-12col",
+      "name": "واجهة منتج رقمي بنظام 12 عمودًا وأزرار كبسولية",
+      "nameEn": "12-Column Tactile Product UI",
+      "domains": ["ui", "app", "card", "dashboard", "web"],
+      "persona": "persona-ui-architect",
+      "tokens": { "spacingUnit": 8, "gridColumns": 12, "marginRatio": 0.06, "cardRadius": 28, "pillRadius": 999, "shadowBlur": 20, "surface": "#f8f9fb" },
+      "rules": [
+        "Snap every card, chip, input, and segmented control to an 8pt baseline and 12-column grid.",
+        "Contrast light frosted surfaces against one saturated gradient primary card and one dark charcoal tactile bar."
+      ]
+    },
+    {
+      "id": "editorial-magazine-spread",
+      "name": "غلاف وصفحة مجلة تحريرية احترافية",
+      "nameEn": "Swiss & Arabic Editorial Magazine",
+      "domains": ["editorial", "magazine", "cover", "article"],
+      "persona": "persona-editorial-producer",
+      "tokens": { "spacingUnit": 8, "gridColumns": 6, "marginRatio": 0.07, "mastheadRatio": 0.14, "pullQuoteBarWidth": 6 },
+      "rules": [
+        "Establish clear 4-tier typographic hierarchy: Masthead, Issue/Date Kicker, Cover Lead Headline, and Secondary Coverlines.",
+        "Never let coverlines cross focal facial/subject features; anchor them to left/right grid rails with guaranteed WCAG contrast."
+      ]
+    },
+    {
+      "id": "isometric-3d-showcase",
+      "name": "منصة مجسمة ثلاثية الأبعاد بتظليل فيزيائي",
+      "nameEn": "Isometric 3D Platform & Glossy Focal Object",
+      "domains": ["3d", "isometric", "icon", "architecture", "game", "product"],
+      "persona": "persona-3d-visualizer",
+      "tokens": { "tileAngle": 30, "extrusionDepth": 24, "ambientFloor": 0.22, "specularPower": 28 },
+      "rules": [
+        "Project 3D world coordinates consistently via isometric or 3-point camera matrices and sort faces back-to-front.",
+        "Shade top, left, and right faces distinctly using Lambertian N·L dot-product plus specular rim highlights and grounded contact shadows."
+      ]
+    }
+  ]
+}

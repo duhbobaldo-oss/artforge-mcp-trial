@@ -308,7 +308,7 @@ function buildPlan(input, deps) {
     designSystem = found;
     designSystemReasons = ['explicitly requested'];
   } else {
-    const scored = library.scoreDesignSystems(prompt, canvas);
+    const scored = library.scoreDesignSystems(prompt, canvas, intent);
     designSystem = scored[0].designSystem;
     designSystemReasons = scored[0].reasons;
   }
@@ -599,19 +599,26 @@ function finishPlan(context) {
   for (let i = ops.length - 1; i >= 0; i -= 1) if (ops[i].omitDecoration) ops.splice(i, 1);
 
   if (layout.card.enabled) {
+    const dsTokens = (designSystem && designSystem.tokens) || {};
+    const cardRadius = dsTokens.cardRadius && Math.abs(dsTokens.cardRadius - layout.card.radius) <= 18
+      ? dsTokens.cardRadius
+      : layout.card.radius;
+    const cardOverlay = dsTokens.surfaceOverlay && dsTokens.surfaceOverlay >= 0.45 && dsTokens.surfaceOverlay <= 0.92
+      ? Number(((layout.card.overlay + dsTokens.surfaceOverlay) / 2).toFixed(2))
+      : layout.card.overlay;
     ops.push({
       op: 'draw.rect',
-      note: 'content card: proportions taken from the selected styleguide, height fitted to the copy',
+      note: 'content card: proportions and tokens taken from the selected styleguide, height fitted to the copy',
       params: {
         layer: 'shapes',
         x: margin,
         y: cardTop,
         w: cardWidth,
         h: cardHeight,
-        radius: layout.card.radius,
+        radius: cardRadius,
         fill: roles.darkTone
-          ? `rgba(9,14,22,${layout.card.overlay})`
-          : `rgba(255,255,255,${layout.card.overlay})`,
+          ? `rgba(9,14,22,${cardOverlay})`
+          : `rgba(255,255,255,${cardOverlay})`,
         stroke: layout.card.stroke,
         strokeWidth: 2,
         shadow: { color: 'rgba(0,0,0,0.35)', blur: 40, offsetY: 18 },
@@ -717,7 +724,9 @@ function planEnvelope(context) {
     skillId: skill.id,
     designType: intent ? intent.type : null,
     sceneSpec: input.sceneSpec ? crypto.createHash('sha256').update(JSON.stringify(input.sceneSpec)).digest('hex') : null,
-    data: input.table || input.blocks ? crypto.createHash('sha256').update(JSON.stringify([input.table || null, input.blocks || null])).digest('hex').slice(0, 16) : null,
+    data: input.table || input.blocks || input.diagram || input.scene3d
+      ? crypto.createHash('sha256').update(JSON.stringify([input.table || null, input.blocks || null, input.diagram || null, input.scene3d || null])).digest('hex').slice(0, 16)
+      : null,
     useReferences: input.useReferences !== false,
   };
   const requestHash = crypto.createHash('sha256').update(JSON.stringify(requestIntent)).digest('hex').slice(0, 24);
@@ -727,6 +736,7 @@ function planEnvelope(context) {
     planId: `plan_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`,
     requestId,
     requestHash,
+    autoSolveLayout: input.autoSolveLayout !== false,
     requestContract: requestContract(prompt, input),
     traceId: traceContext.getStore()?.traceId || null,
     intent: requestIntent,

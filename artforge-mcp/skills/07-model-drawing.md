@@ -28,7 +28,10 @@ ArtForge renders geometry; the calling model supplies composition and artistic d
 }
 ```
 
-Allowed ops (exactly `scene-spec.js` DRAW_OPS): draw.rect, draw.ellipse, draw.line, draw.polygon, draw.path, draw.gradient, draw.brush, draw.stroke, draw.text. Use draw.stroke for tapered ink lines that must stay vector in SVG/PDF; draw.brush for textured strokes; draw.path for organic silhouettes. Read the exact drawing docs before choosing parameters. Maximum: 80 elements, 20 layers, 1200 operations, 1.5 MB. Layer order controls paint order; operations may not select external document or layer IDs. Missing required elements cause structural verification failure. Unsupported input fails before document creation.
+Allowed ops (`scene-spec.js` DRAW_OPS):
+- `version: 1`: draw.rect, draw.ellipse, draw.line, draw.polygon, draw.path, draw.gradient, draw.brush, draw.stroke, draw.text (Maximum: 80 elements, 20 layers, 1200 operations, 1.5 MB).
+- `version: 2`: All version 1 ops PLUS `draw.shape`, `draw.network`, `draw.form`, `draw.scene3d`, `layout.table`, `layout.flow`, `layout.diagram` (Maximum: 400 elements, 64 layers, 5000 operations, 4 MB — ideal for complex geometric diagrams, 3D isometric/perspective scenes, infographics, and 4K/8K compositions).
+Use draw.stroke for tapered ink lines that stay vector in SVG/PDF; draw.brush for textured strokes; draw.path for organic silhouettes; draw.scene3d for 3D solids/terrains; layout.diagram for collision-free grids, angles and flowcharts. Layer order controls paint order; operations may not select external document or layer IDs. Missing required elements cause structural verification failure. Unsupported input fails before document creation.
 
 Text parameters are `font:{family,size,weight,lineHeight}`, `rtl:true`, `align:"right"`. Top-level fontSize/fontFamily/fontWeight/direction are invalid. Do not assume another canvas API parameter convention.
 

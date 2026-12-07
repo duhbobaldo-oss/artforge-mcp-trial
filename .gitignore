@@ -2,6 +2,7 @@ node_modules/
 drawing-tool/data/
 artforge-mcp/data/*
 !artforge-mcp/data/references.index.json
+!artforge-mcp/data/design-inspirations.json
 outputs/
 logs/
 .env*

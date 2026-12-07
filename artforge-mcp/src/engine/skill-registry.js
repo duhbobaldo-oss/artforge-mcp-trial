@@ -52,6 +52,15 @@ const REGISTRY = [
   { id: 'educational-layouts', file: '28-educational-layouts.md', inlineBrief: true, group: 'core', phase: 'structure', covers: ['lesson-template', 'infographic-layout', 'data-labels', 'series-consistency'], triggers: { educationLayout: 13 } },
   { id: 'vector-colour-blending', file: '29-vector-colour-blending.md', inlineBrief: true, group: 'tools', phase: 'direction', covers: ['vector-gradient', 'shape-interpolation', 'colour-compositing', 'svg-fidelity'], triggers: { vectorColour: 14 } },
   { id: 'ornamental-composition', file: '30-ornamental-composition.md', inlineBrief: true, group: 'core', phase: 'structure', covers: ['ornament-flow', 'curve-vocabulary', 'detail-density', 'value-study'], triggers: { ornament: 14 } },
+  // ── v2 specialist persona & ultra-HD skills (8) ──
+  { id: 'persona-illustrator', file: '31-persona-illustrator.md', group: 'persona', phase: 'direction', covers: ['illustrator-persona', 'painterly-workflow', 'gesture-blockin'], triggers: { personaIllustrator: 9, painterly: 3, character: 2 } },
+  { id: 'persona-graphic-designer', file: '32-persona-graphic-designer.md', group: 'persona', phase: 'structure', covers: ['graphic-designer-persona', 'swiss-grid', 'luxury-brochure'], triggers: { personaGraphic: 10, brochureLayout: 12 } },
+  { id: 'persona-editorial-producer', file: '33-persona-editorial-producer.md', group: 'persona', phase: 'structure', covers: ['editorial-producer-persona', 'masthead-system', 'architectural-crease'], triggers: { personaEditorial: 10, reportCover: 12 } },
+  { id: 'persona-game-designer', file: '34-persona-game-designer.md', inlineBrief: true, group: 'persona', phase: 'structure', covers: ['game-designer-persona', 'hud-hierarchy', 'isometric-level'], triggers: { gameDesign: 14 } },
+  { id: 'persona-diagram-architect', file: '35-persona-diagram-architect.md', inlineBrief: true, group: 'persona', phase: 'structure', covers: ['diagram-architect-persona', 'geometry-proofs', 'zero-collision-grid'], triggers: { diagramGeometry: 14 } },
+  { id: 'persona-3d-visualizer', file: '36-persona-3d-visualizer.md', inlineBrief: true, group: 'persona', phase: 'render', covers: ['visualizer-3d-persona', 'isometric-projection', 'pbr-lambert-shading'], triggers: { scene3d: 14 } },
+  { id: 'persona-ui-architect', file: '37-persona-ui-architect.md', inlineBrief: true, group: 'persona', phase: 'structure', covers: ['ui-architect-persona', 'tactile-controls', 'kpi-dashboard'], triggers: { uiDashboard: 14 } },
+  { id: 'ultra-hd-4k-8k-mastery', file: '38-ultra-hd-4k-8k-mastery.md', inlineBrief: true, group: 'core', phase: 'render', covers: ['ultra-hd-4k-8k', 'scale-invariant-geometry', 'hybrid-ai-vector'], triggers: { ultraHd: 14 } },
 ];
 
 const tokenCache = new Map();

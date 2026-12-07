@@ -1,6 +1,6 @@
 {
   "name": "artforge-mcp",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "description": "ArtForge AI MCP - Arabic-first drawing and design with FLUX.2 Klein 4B text-to-image and drawing-reference generation.",
   "license": "Apache-2.0",

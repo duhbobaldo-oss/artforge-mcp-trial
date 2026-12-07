@@ -363,3 +363,42 @@ POST /api/op
 - `draw.network`: شبكة متجهة. `points` (النقاط، والمقابض بعلامة `ctrl: true`)، و`edges` [{a, b, c1?, c2?}] يمكن أن تتفرع من أي نقطة، و`regions` [{path: [[edge, reversed]...], fill}]. التحريك والتحجيم والتدوير تعمل عليها كأي عنصر نقاط، وتُصدَّر SVG متجهات.
 - `network.fill {objectId, x, y, fill}`: يلوّن المنطقة المغلقة من الشبكة التي تحتوي النقطة (اجتياز وجوه الرسم المستوي)، و`fill: null` يزيل التلوين.
 - `GET /api/palettes`: مكتبة الألوان (74 لوحة مستخرجة من `Color_Scheme`) لمنتقي الألوان في الواجهة.
+
+
+## عمليات v2.0 والعمليات المكمّلة (فهرس كامل 100%)
+
+| العملية | المدخلات | المخرجات / الوظيفة |
+|---|---|---|
+| `batch` | `documentId?`, `ops[]`, `atomic?` | تنفيذ دفعي حتى 2,000 عملية في طلب واحد مع لقطة تراجع ذرية. |
+| `selection.info` | `documentId` | إرجاع حدود التحديد الحالي وحالة القناع النشط. |
+| `selection.clear` | `documentId` | إلغاء التحديد النشط على المستند. |
+| `path.deleteAnchor` | `documentId`, `objectId`, `index` | حذف نقطة ارتكاز من مسار متجهي. |
+| `path.convertAnchor` | `documentId`, `objectId`, `index`, `mode` | تحويل نقطة مسار بين زاوية حادة ومنحنى سلس. |
+| `guide.add` | `documentId`, `axis` (`x`/`y`), `position` | إضافة خط إرشادي للشبكة والتوزيع. |
+| `guide.remove` | `documentId`, `guideId` | حذف خط إرشادي محدد. |
+| `guide.clear` | `documentId` | مسح جميع الخطوط الإرشادية في المستند. |
+| `adjustment.add` | `documentId`, `kind`/`adjustment`, `from?`, `clipped?`, `opacity?`, `blend?` | إضافة طبقة ضبط لوني غير إتلافية (curves, levels, hueSaturation, vibrance, colorBalance, gradientMap, إلخ). |
+| `adjustment.update` | `documentId`, `layerId`, `adjustment` | تعديل معاملات طبقة ضبط لوني قائمة. |
+| `filter.add` | `documentId`, `layerId`, `filter` | إضافة فلتر ذكي غير إتلافي (gaussianBlur, motionBlur, radialBlur, unsharpMask, sharpen, highPass, addNoise, pixelate). |
+| `filter.update` | `documentId`, `layerId`, `filterId`, `params` | تعديل معاملات فلتر ذكي. |
+| `filter.remove` | `documentId`, `layerId`, `filterId` | إزالة فلتر ذكي من مكدس الطبقة. |
+| `filter.move` | `documentId`, `layerId`, `filterId`, `index` | إعادة ترتيب فلتر ذكي داخل المكدس. |
+| `filter.mask` | `documentId`, `layerId`, `from` (`selection`/`none`) | تطبيق أو إزالة قناع الفلاتر الذكية. |
+| `smart.replace` | `documentId`, `assetId`, `newAssetId`/`dataUrl` | استبدال أصل صورة كائن ذكي في كل مواضعه مع حفظ التحويلات والفلاتر. |
+| `draw.network` | `documentId`, `points[]`, `edges[]`, `regions[]`, `stroke?` | رسم شبكة متجهة متفرعة متعددة الأوجه (Vector Network). |
+| `network.fill` | `documentId`, `objectId`, `x`, `y`, `fill` | تلوين أو تفريغ وجه مغلق داخل شبكة متجهة. |
+| `text.style` | `documentId`, `objectId`, `start?`, `end?`, `style`/`clear` | تطبيق تنسيقات غنية متعددة النطاقات (Rich Text Runs) داخل عنصر نصي. |
+| `export.pdf` | `documentId`, `path?`, `embedFonts?` | تصدير PDF متجهي قابل للتحرير مع دعم العربية (Chromium SVG-Print مع بديل PDF 1.7 محلي). |
+| `export.bundle` | `documentId`, `path?` | تصدير حزمة المشروع الكاملة (JSON + الأصول المضمّنة) قابلة للنقل والاستيراد. |
+| `project.import` | `path`/`bundle` | استيراد حزمة مشروع ArtForge كاملة بجميع طبقاتها وأصولها. |
+| `material.catalog` | `query?`, `category?` | استعراض كتالوج الخامات الجاهزة (PBR/الورق/المعادن/الزجاج). |
+| `material.register` | `id`, `name`, `definition` | تسجيل خامة مخصصة جديدة في سجل الخامات. |
+| `material.read` | `id` | قراءة تعريف خامة مسجلة. |
+| `material.search` | `query`, `limit?` | البحث الدلالي في سجل الخامات. |
+| `material.revoke` | `id` | تعطيل خامة مسجلة مؤقتًا. |
+| `material.restore` | `id` | استعادة خامة معطّلة. |
+| `material.remove` | `id` | حذف خامة من السجل نهائيًا. |
+| `material.bindings` | `documentId` | عرض ارتباطات الخامات المستخدمة في المستند. |
+| `layout.diagram` | `documentId`, `kind` (`grid`/`matrix`/`geometry`/`cards`/`flowchart`), `x`, `y`, `w`, `h`, `cells?`/`cards?`/`nodes?`, `angles?`, `sequences?` | توليد مخططات تعليمية وهندسية ومصفوفات وبطاقات وخطط تدفق خالية من التداخل تلقائيًا. |
+| `layout.solve` | `documentId`, `minContrast?`, `minPadding?`, `maxIterations?` | محلّل قيود آلي لإصلاح تداخل النصوص وخروجها عن البطاقات أو اللوحة ورفع تباين WCAG. |
+| `draw.scene3d` | `documentId`, `projection` (`isometric`/`perspective`), `camera?`, `light?`, `objects[]` (`box`, `tower`, `pyramid`, `cylinder`, `sphere`, `pin`, `stairs`, `terrain`) | رسم وتظليل مجسمات ثلاثية الأبعاد بظلال ساقطة وإضاءة Lambertian + Blinn-Phong وترتيب عمق تلقائي. |

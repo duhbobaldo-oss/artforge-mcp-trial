@@ -11,14 +11,21 @@ const WIDGET_MIME = 'text/html;profile=mcp-app';
  * العرض يتطلب مورد واجهة مرتبطًا بالأداة؛ يقرأ الصورة من _meta.artforge.previewDataUrl.
  */
 const WIDGET_HTML = `<!doctype html><html><head><meta charset="utf-8">
-<style>body{margin:0;font-family:system-ui,sans-serif}img{display:block;max-width:100%;height:auto;margin:0 auto}
-p{margin:6px 8px;font-size:12px;color:#666}</style></head><body><div id="root"><p>…</p></div>
+<style>body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:#0f172a;color:#e2e8f0}
+.wrap{padding:8px;text-align:center}
+img{display:block;max-width:100%;height:auto;margin:0 auto;border-radius:8px;cursor:zoom-in;box-shadow:0 8px 28px rgba(0,0,0,.35)}
+img.zoomed{max-width:none;cursor:zoom-out}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin:8px 4px 2px;font-size:12px;color:#94a3b8}
+.btn{background:#2563eb;color:#fff;text-decoration:none;padding:4px 10px;border-radius:6px;font-weight:600;font-size:12px}</style></head><body><div class="wrap" id="root"><p>…</p></div>
 <script>
 (function(){
   var root=document.getElementById('root');
   function pick(m){if(!m)return null;var a=m.artforge||(m._meta&&m._meta.artforge);return a&&a.previewDataUrl?a:null;}
-  function render(a){if(!a)return false;root.innerHTML='';var img=new Image();img.alt='ArtForge design';img.src=a.previewDataUrl;root.appendChild(img);
-    var e=a.exported||{};if(e.width){var p=document.createElement('p');p.textContent=e.width+'×'+e.height+' '+(e.format||'')+(e.path?' — '+e.path:'');root.appendChild(p);}return true;}
+  function render(a){if(!a)return false;root.innerHTML='';var img=new Image();img.alt='ArtForge design';img.src=a.previewDataUrl;img.onclick=function(){img.classList.toggle('zoomed');};root.appendChild(img);
+    var e=a.exported||{};var bar=document.createElement('div');bar.className='bar';
+    var info=document.createElement('span');info.textContent=(e.width?(e.width+'×'+e.height+' '+(e.format||'png').toUpperCase()):'ArtForge Preview')+(e.sha256?' · '+e.sha256.slice(0,10):'');bar.appendChild(info);
+    var dl=document.createElement('a');dl.className='btn';dl.href=a.previewDataUrl;dl.download=(a.documentId||'artforge-design')+'.png';dl.textContent='Download Preview';bar.appendChild(dl);
+    root.appendChild(bar);return true;}
   function fromOpenAI(){var o=window.openai;return !!(o&&render(pick(o.toolResponseMetadata)));}
   if(!fromOpenAI()){window.addEventListener('openai:set_globals',fromOpenAI);}
   window.addEventListener('message',function(ev){var d=ev.data;if(d&&d.method==='ui/notifications/tool-result'&&d.params)render(pick(d.params._meta));});

@@ -67,14 +67,26 @@ function analyzePalette(colors, sourceId) {
 
 function analyzeDesignSystem(ds) {
   if (!ds) return null;
+  const { profileForDesignSystem } = require('./design-archetypes');
+  const profile = profileForDesignSystem(ds.id);
+  const tokens = ds.tokens || profile;
   const density = Number(ds.edgeDensity);
   return {
     sourceId: ds.id,
     measured: true,
+    archetype: ds.archetype || profile.archetype,
+    domains: ds.domains || profile.domains,
     tone: ds.tone || null,
     aspect: ds.aspect || null,
     detail: Number.isFinite(density) ? (density > 0.16 ? 'high' : (density < 0.07 ? 'low' : 'medium')) : null,
-    marginRatio: Number.isFinite(density) ? Number((density > 0.16 ? 0.05 : (density < 0.07 ? 0.09 : 0.07)).toFixed(2)) : null,
+    marginRatio: Number.isFinite(density) ? Number((density > 0.16 ? 0.055 : (density < 0.07 ? 0.085 : 0.07)).toFixed(3)) : 0.07,
+    tokens: {
+      gridColumns: tokens.gridColumns || 12,
+      spacingUnit: tokens.spacingUnit || 8,
+      cardRadius: tokens.cardRadius || 20,
+      shadowElevation: tokens.shadowElevation || 'soft',
+      surfaceOverlay: tokens.surfaceOverlay || 0.72,
+    },
   };
 }
 
@@ -117,7 +129,10 @@ function analyzeReferences(context) {
     rules.push({ id: 'temperature', source: primary.sourceId, value: primary.temperature, decision: `Reference temperature is ${primary.temperature}.`, rule: 'color-temperature' });
   }
   const ds = analyzeDesignSystem(ctx.designSystem);
-  if (ds && ds.detail) rules.push({ id: 'detail-level', source: ds.sourceId, value: ds.detail, decision: `Styleguide edge density suggests ${ds.detail} detail and a ${ds.marginRatio} margin.` });
+  if (ds && ds.detail) {
+    rules.push({ id: 'detail-level', source: ds.sourceId, value: ds.detail, decision: `Styleguide (${ds.archetype}) suggests ${ds.detail} detail, ${ds.tokens.gridColumns}-col grid, ${ds.tokens.cardRadius}px radius, and ${ds.marginRatio} margin.` });
+    rules.push({ id: 'design-tokens', source: ds.sourceId, value: ds.tokens, decision: `Apply styleguide tokens: spacing ${ds.tokens.spacingUnit}pt, cardRadius ${ds.tokens.cardRadius}px, elevation ${ds.tokens.shadowElevation}.` });
+  }
   if (image) {
     rules.push({ id: 'focal-from-image', source: image.sourceId, value: image.focal, decision: 'Place the focal subject near the busiest region of the reference.', estimate: true });
     rules.push({ id: 'calm-from-image', source: image.sourceId, value: image.calmArea, decision: 'Keep the calmest region of the reference as negative space or for text.', estimate: true });
