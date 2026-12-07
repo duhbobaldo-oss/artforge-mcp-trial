@@ -1,5 +1,6 @@
-# ArtForge AI MCP
+# ArtForge AI MCP `v2.0.0`
 
+[![Version: 2.0.0](https://img.shields.io/badge/Version-2.0.0-0ea5e9.svg)](CHANGELOG.md)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 ![Node.js >= 20](https://img.shields.io/badge/node-%3E%3D20-339933.svg)
 ![MCP](https://img.shields.io/badge/MCP-JSON--RPC%20over%20HTTP-6f42c1.svg)
